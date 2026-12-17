@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -41,17 +41,22 @@ jobs:
 
       - uses: swatinem/rust-cache@v2
 
+      # Gradle derlemesi Tauri aracını derleme sırasında tekrar çağırır; npm projesi
+      # olmadığı için aracı cargo ile kuruyoruz (Gradle "cargo tauri" kullanır).
+      - name: Tauri CLI kur
+        run: cargo install tauri-cli --version "^2" --locked
+
       - name: Android APK derle
         run: |
           export NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
           echo "ANDROID_HOME=$ANDROID_HOME"
           echo "NDK_HOME=$NDK_HOME"
-          npx --yes @tauri-apps/cli@^2 android init --ci
+          cargo tauri android init --ci
           # Android ikonlarını gen/android içine üretir.
-          npx --yes @tauri-apps/cli@^2 icon src-tauri/icons/source-1024.png
+          cargo tauri icon src-tauri/icons/source-1024.png
           # Debug imzalı APK doğrudan telefona kurulabilir ve yerel ağdaki
           # ana üniteye (http) bağlanmaya izin verir.
-          npx --yes @tauri-apps/cli@^2 android build --apk --debug --target aarch64 --ci
+          cargo tauri android build --apk --debug --target aarch64 --ci
           APK=$(find src-tauri/gen/android -name "*.apk" | head -n1)
           test -n "$APK"
           echo "APK: $APK"
