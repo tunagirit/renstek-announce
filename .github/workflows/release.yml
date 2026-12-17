@@ -4,16 +4,60 @@ name: Release
 #  - Windows (.msi, .exe), macOS (.dmg, Intel + Apple Silicon) ve Linux (.deb, .rpm, .AppImage)
 #    kurulum dosyalarını derler ve GitHub Release olarak YAYINLAR,
 #  - Android APK'sını derleyip aynı sürüme ekler.
+#
+# Elle başlatma: Actions → Release → Run workflow (sürüm etiketini girin, ör. v0.1.0).
+# Etiket yoksa iş akışı onu o anki commit üzerinde oluşturur.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Sürüm etiketi (ör. v0.1.0)"
+        required: true
+        default: "v0.1.0"
+
+env:
+  RELEASE_TAG: ${{ inputs.version || github.ref_name }}
 
 permissions:
   contents: write
 
 jobs:
+  create-release:
+    runs-on: ubuntu-latest
+    outputs:
+      release_id: ${{ steps.rel.outputs.id }}
+    steps:
+      - id: rel
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ github.sha }}
+          name: "Renstek Announce ${{ env.RELEASE_TAG }}"
+          draft: false
+          prerelease: false
+          body: |
+              ## Renstek Announce ${{ env.RELEASE_TAG }}
+
+              Saatli okul zili ve anons uygulaması.
+
+              **İlk açılışta mod seçilir:**
+              - **Ana ünite**: hoparlöre / anfiye bağlı cihaz; zilleri çalar, ağdan yönetilebilir.
+              - **Uzaktan kumanda**: aynı ağdaki ana üniteyi bulur (ya da IP + PIN ile bağlanır) ve yönetir.
+
+              **Hangi dosyayı indirmeliyim?**
+              | Sistem | Dosya |
+              |---|---|
+              | Windows | `..._x64-setup.exe` (veya `.msi`) |
+              | macOS (Intel + Apple Silicon) | `..._universal.dmg` |
+              | Linux (Ubuntu/Debian) | `..._amd64.deb` (diğerleri: `.AppImage`, `.rpm`) |
+              | Android | `renstek-announce-..._android-arm64.apk` |
+
+              Not: Uygulama henüz kod imzalı değil. Windows'ta "Windows kişisel bilgisayarınızı korudu" çıkarsa *Ek bilgi → Yine de çalıştır*; macOS'ta ilk açılışta uygulamaya sağ tıklayıp *Aç* deyin.
+
   desktop:
+    needs: create-release
     strategy:
       fail-fast: false
       matrix:
@@ -46,28 +90,7 @@ jobs:
         with:
           projectPath: src-tauri
           tauriScript: npx --yes @tauri-apps/cli@^2
-          tagName: ${{ github.ref_name }}
-          releaseName: "Renstek Announce ${{ github.ref_name }}"
-          releaseBody: |
-            ## Renstek Announce ${{ github.ref_name }}
-
-            Saatli okul zili ve anons uygulaması.
-
-            **İlk açılışta mod seçilir:**
-            - **Ana ünite**: hoparlöre / anfiye bağlı cihaz; zilleri çalar, ağdan yönetilebilir.
-            - **Uzaktan kumanda**: aynı ağdaki ana üniteyi bulur (ya da IP + PIN ile bağlanır) ve yönetir.
-
-            **Hangi dosyayı indirmeliyim?**
-            | Sistem | Dosya |
-            |---|---|
-            | Windows | `..._x64-setup.exe` (veya `.msi`) |
-            | macOS (Intel + Apple Silicon) | `..._universal.dmg` |
-            | Linux (Ubuntu/Debian) | `..._amd64.deb` (diğerleri: `.AppImage`, `.rpm`) |
-            | Android | `renstek-announce-..._android-arm64.apk` |
-
-            Not: Uygulama henüz kod imzalı değil. Windows'ta "Windows kişisel bilgisayarınızı korudu" çıkarsa *Ek bilgi → Yine de çalıştır*; macOS'ta ilk açılışta uygulamaya sağ tıklayıp *Aç* deyin.
-          releaseDraft: false
-          prerelease: false
+          releaseId: ${{ needs.create-release.outputs.release_id }}
           args: ${{ matrix.args }}
 
   android:
@@ -104,10 +127,10 @@ jobs:
           npx --yes @tauri-apps/cli@^2 android build --apk --debug --target aarch64 --ci
           APK=$(find src-tauri/gen/android -name "*.apk" | head -n1)
           echo "APK: $APK"
-          cp "$APK" "renstek-announce-${GITHUB_REF_NAME#v}_android-arm64.apk"
+          cp "$APK" "renstek-announce-${RELEASE_TAG#v}_android-arm64.apk"
 
       - name: APK'yı sürüme ekle
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: ${{ env.RELEASE_TAG }}
           files: renstek-announce-*_android-arm64.apk
