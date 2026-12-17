@@ -62,8 +62,13 @@ jobs:
           echo "APK: $APK"
           cp "$APK" "renstek-announce-${RELEASE_TAG#v}_android-arm64.apk"
 
-      - name: APK'yı sürüme ekle
-        uses: softprops/action-gh-release@v2
+      - name: APK'yı iş akışı çıktısı olarak sakla
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ env.RELEASE_TAG }}
-          files: renstek-announce-*_android-arm64.apk
+          name: renstek-announce-android-apk
+          path: renstek-announce-*_android-arm64.apk
+
+      - name: APK'yı sürüme ekle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$RELEASE_TAG" renstek-announce-*_android-arm64.apk --clobber --repo "$GITHUB_REPOSITORY"
