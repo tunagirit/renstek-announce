@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Renstek Announce</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="assets/icon.svg" alt="" class="brand-icon" />
+      <div class="brand-text"><b>renstek</b> <span>announce</span></div>
+    </div>
+    <div class="top-controls">
+      <label class="volume" title="Ses düzeyi">
+        <span class="vol-icon" aria-hidden="true">🔊</span>
+        <input id="volume" type="range" min="0" max="100" step="1" aria-label="Ses düzeyi" />
+      </label>
+      <label class="switch-row" title="Açıkken hiçbir zil çalmaz">
+        <span>Tatil modu</span>
+        <input id="paused" type="checkbox" class="switch" />
+      </label>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="clock">
+      <div id="clock" class="clock-time">--:--:--</div>
+      <div id="date" class="clock-date"></div>
+    </div>
+    <div class="next" id="next-card">
+      <div class="next-label">Sıradaki zil</div>
+      <div class="next-main"><span id="next-time">—</span> <span id="next-name"></span></div>
+      <div class="next-sub" id="next-in"></div>
+    </div>
+    <button id="stop" class="btn stop hidden" type="button">■ Sesi durdur</button>
+  </section>
+
+  <div id="paused-banner" class="banner hidden">Tatil modu açık — hiçbir zil çalmayacak.</div>
+
+  <main>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Zil programı</h2>
+        <button id="add-bell" class="btn primary" type="button">+ Zil ekle</button>
+      </div>
+      <div id="bells" class="bells"></div>
+      <p id="bells-empty" class="empty hidden">
+        Henüz zil yok. <b>+ Zil ekle</b> ile ilk zili oluşturun (ör. 10:40 · 1. Teneffüs).
+      </p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Ses kütüphanesi</h2>
+        <button id="add-sound" class="btn" type="button">+ Ses dosyası ekle</button>
+      </div>
+      <p class="hint">MP3, WAV, OGG, FLAC veya M4A. Dosyalar uygulamanın içine kopyalanır.</p>
+      <ul id="sounds" class="sounds"></ul>
+      <p id="sounds-empty" class="empty hidden">Henüz ses dosyası yok.</p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    Pencereyi kapatınca uygulama sistem tepsisinde çalışmaya devam eder. · Renstek Otomasyon Yazılım
+  </footer>
+
+  <!-- Zil ekle / düzenle -->
+  <dialog id="bell-dialog">
+    <form id="bell-form" method="dialog">
+      <h3 id="bell-dialog-title">Zil ekle</h3>
+      <label class="field">
+        <span>Ad</span>
+        <input id="f-label" type="text" maxlength="60" placeholder="ör. 1. Teneffüs" />
+      </label>
+      <label class="field">
+        <span>Saat</span>
+        <input id="f-time" type="time" required />
+      </label>
+      <div class="field">
+        <span>Günler</span>
+        <div id="f-days" class="days-pick"></div>
+        <div class="presets">
+          <button type="button" data-preset="weekdays">Hafta içi</button>
+          <button type="button" data-preset="all">Her gün</button>
+          <button type="button" data-preset="none">Temizle</button>
+        </div>
+      </div>
+      <div class="field">
+        <span>Ses</span>
+        <div class="sound-row">
+          <select id="f-sound"></select>
+          <button id="f-sound-add" type="button" class="btn small">Yeni…</button>
+          <button id="f-sound-test" type="button" class="btn small" title="Dinle">▶</button>
+        </div>
+      </div>
+      <p id="f-error" class="form-error"></p>
+      <div class="dialog-actions">
+        <button type="button" id="f-cancel" class="btn">Vazgeç</button>
+        <button type="submit" class="btn primary">Kaydet</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
