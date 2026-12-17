@@ -4,6 +4,8 @@
 //! çalınacak ses dosyası), JSON olarak kaydetmeyi ve "şu an hangi zil çalmalı?"
 //! sorusunun cevabını içerir. Ses çalma ve arayüz `src-tauri` tarafındadır.
 
+pub mod api;
+
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};

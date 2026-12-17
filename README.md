@@ -4,6 +4,29 @@ Saatli zil ve anons uygulaması. Belirlenen saatte, seçilen günlerde, seçilen
 (ör. teneffüs zili) çalar. Rust + Tauri 2 ile yazıldı; tek kod tabanından Windows, macOS,
 Linux, Android ve iOS hedeflenir.
 
+## İndir
+
+Kurulum dosyaları: [Releases](../../releases/latest) sayfası (Windows `.exe`/`.msi`,
+macOS `.dmg`, Linux `.deb`/`.AppImage`/`.rpm`, Android `.apk`).
+
+## İki çalışma modu
+
+İlk açılışta seçilir; sonra ⚙ Ayarlar → *Modu değiştir* ile değiştirilebilir.
+
+| Mod | Ne yapar | Nerede kullanılır |
+|---|---|---|
+| **Ana ünite** | Zil programını tutar ve zamanı gelince sesi çalar. Yerel ağda PIN korumalı bir sunucu açar. | Okuldaki hoparlöre / anfiye bağlı bilgisayar (Windows/Linux mini PC, Raspberry Pi) |
+| **Uzaktan kumanda** | Ağdaki ana üniteyi bulur (ya da IP + PIN ile bağlanır); zil ekler, saat değiştirir, ses yükler, tatil modunu açar. Kendisi zil çalmaz. | Müdür odası bilgisayarı, telefon, tablet |
+
+Bağlanmak için ana ünitenin ekranındaki **Uzaktan kontrol** kartında IP adresi ve
+6 haneli **PIN** yazar. Kumandada *Ağda ana ünite ara* ile bulun, PIN'i girin.
+
+Ağ ayrıntıları:
+- HTTP API: TCP **47800** (her istek `X-Announce-Key: <PIN>` başlığı ister)
+- Keşif: UDP **47801** yayını
+- Windows ilk açılışta güvenlik duvarı izni sorar: *Özel ağlar* için **İzin ver**.
+- Kumanda ile ana ünite aynı yerel ağda olmalı (internet üzerinden erişim bu sürümde yok).
+
 ## Bu sürümde neler var
 
 - Zil ekleme, düzenleme, silme, tek tek açma/kapama
@@ -25,8 +48,13 @@ Linux, Android ve iOS hedeflenir.
 ## Klasör yapısı
 
 ```
-crates/announce-core/   Zamanlama ve veri modeli (platformdan bağımsız, testli)
-src-tauri/              Uygulama: ses çalma, zamanlayıcı, tepsi, komutlar
+crates/announce-core/   Zamanlama, veri modeli ve ağ API tanımları (platformdan bağımsız, testli)
+src-tauri/src/
+  engine.rs             Ana ünite motoru: zil programı, ses kütüphanesi, zamanlayıcı
+  server.rs             Ana ünitenin ağ sunucusu (HTTP + UDP keşif)
+  remote.rs             Kumanda istemcisi ve ağda ana ünite arama
+  config.rs             Mod ayarları (config.json)
+  audio.rs              Ses çalma (rodio)
   icons/                Uygulama ikonları (source-1024.png = ana kaynak)
 ui/                     Arayüz (HTML/CSS/JS, derleme adımı yok)
 branding/               Renstek Announce logo dosyaları (SVG + PNG)
@@ -64,9 +92,10 @@ cargo tauri build    # kurulum dosyası üret
 `cargo tauri build` çıktısı `target/release/bundle/` altındadır:
 Windows `.msi` / `.exe`, macOS `.app` / `.dmg`, Linux `.deb` / `.AppImage` / `.rpm`.
 
-Her işletim sisteminin paketi kendi işletim sisteminde üretilir. Üç masaüstü paketini tek
-seferde almak için projeyi GitHub'a yükleyip `v0.1.0` gibi bir etiket (tag) gönderin;
-`.github/workflows/release.yml` hepsini derleyip taslak bir GitHub Release'e koyar.
+Her işletim sisteminin paketi kendi işletim sisteminde üretilir. Yeni sürüm çıkarmak için
+`Cargo.toml` ve `src-tauri/tauri.conf.json` içindeki sürümü artırıp `v0.2.0` gibi bir
+etiket (tag) gönderin; `.github/workflows/release.yml` Windows, macOS, Linux ve Android
+paketlerini derleyip GitHub Release olarak yayınlar.
 
 Testler: `cargo test -p announce-core`
 
@@ -99,5 +128,6 @@ anfi** öneririm; telefon/tablet uygulaması yönetim ve yedek amaçlı daha uyg
 - Bilgisayar açılınca otomatik başlama (`tauri-plugin-autostart`)
 - Hazır şablonlar (ilkokul / ortaokul / lise ders saatleri)
 - Tatil takvimi (resmî tatillerde otomatik sessiz)
-- Mikrofondan canlı anons
+- Mikrofondan canlı anons (kumandadan ana üniteye)
+- İnternet üzerinden (okul dışından) erişim için Renstek bulut bağlantısı
 - Bir merkezden birden çok okulu yönetme (Renstek bulut paneli)

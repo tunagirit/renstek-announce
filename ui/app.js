@@ -7,18 +7,22 @@ const tauri = window.__TAURI__;
 const invoke = tauri ? tauri.core.invoke : mockInvoke;
 const listen = tauri ? tauri.event.listen : () => {};
 
+const DEFAULT_PORT = 47800;
 const DAY_SHORT = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const DAY_LONG = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
 const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 
 const $ = (id) => document.getElementById(id);
 
-let state = null;
+let info = null;      // get_app_info: mod, cihaz adı, bağlantı bilgisi
+let state = null;     // get_state: zil programı ve durum
 let lastScheduleKey = "";
 let lastSoundsKey = "";
 let editingId = null;
 let formDays = new Set();
 let volumeDragging = false;
+let pollTimer = null;
+let refreshing = false;
 
 // ------------------------------------------------------------------ yardımcılar
 
@@ -29,6 +33,7 @@ function h(tag, attrs = {}, ...children) {
     if (k === "class") el.className = v;
     else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
     else if (k === "text") el.textContent = v;
+    else if (k === "value") el.value = v;
     else el.setAttribute(k, v === true ? "" : v);
   }
   for (const c of children.flat()) {
@@ -60,7 +65,6 @@ async function call(cmd, args) {
 function pad(n) { return String(n).padStart(2, "0"); }
 
 function parseLocal(iso) {
-  // "YYYY-MM-DDTHH:MM:SS" yerel saat olarak
   const [d, t] = iso.split("T");
   const [y, m, day] = d.split("-").map(Number);
   const [hh, mm, ss] = t.split(":").map(Number);
@@ -73,8 +77,7 @@ function humanizeSeconds(s) {
   if (m < 60) return `${m} dk ${pad(s % 60)} sn sonra`;
   const hrs = Math.floor(m / 60);
   if (hrs < 24) return `${hrs} sa ${m % 60} dk sonra`;
-  const days = Math.floor(hrs / 24);
-  return `${days} gün ${hrs % 24} sa sonra`;
+  return `${Math.floor(hrs / 24)} gün ${hrs % 24} sa sonra`;
 }
 
 function daysText(days) {
@@ -84,6 +87,220 @@ function daysText(days) {
   if (s === "5,6") return "Hafta sonu";
   return null;
 }
+
+const isRemote = () => info && info.mode === "remote";
+const isMain = () => info && info.mode === "main";
+
+// ------------------------------------------------------------------ ekranlar
+
+async function boot() {
+  info = await invoke("get_app_info");
+  if (!info.mode) showSetup();
+  else showApp();
+}
+
+function showSetup() {
+  stopPolling();
+  $("app").classList.add("hidden");
+  $("setup").classList.remove("hidden");
+  $("setup-choose").classList.remove("hidden");
+  $("setup-remote").classList.add("hidden");
+}
+
+function showApp() {
+  $("setup").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  lastScheduleKey = lastSoundsKey = "";
+  renderModeChrome();
+  refresh(true);
+  startPolling();
+}
+
+function startPolling() {
+  stopPolling();
+  pollTimer = setInterval(() => refresh(), 1000);
+}
+function stopPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = null;
+}
+
+function renderModeChrome() {
+  const badge = $("mode-badge");
+  if (isMain()) {
+    badge.textContent = `Ana ünite · ${info.device_name}`;
+    badge.className = "mode-badge main";
+    $("footer").textContent = "Ana ünite: pencereyi kapatınca uygulama sistem tepsisinde çalışmaya devam eder. · Renstek Otomasyon Yazılım";
+    $("sounds-hint").textContent = "MP3, WAV, OGG, FLAC veya M4A. Dosyalar uygulamanın içine kopyalanır.";
+    const m = info.main;
+    $("link-card").classList.remove("hidden");
+    if (m && !m.server_error) {
+      $("link-addr").textContent = m.ips.length ? `${m.ips[0]}:${m.port}` : `port ${m.port}`;
+      $("link-pin").textContent = m.key;
+    } else {
+      $("link-addr").textContent = "Kapalı";
+      $("link-pin").textContent = "—";
+    }
+  } else {
+    const r = info.remote || {};
+    badge.textContent = `Kumanda → ${r.name || r.host || "?"}`;
+    badge.className = "mode-badge remote";
+    $("footer").textContent = `Uzaktan kumanda: ${r.name || ""} (${r.host}:${r.port}) ana ünitesini yönetiyorsunuz. ▶ sesi ana ünitenin hoparlöründe çalar. · Renstek Otomasyon Yazılım`;
+    $("sounds-hint").textContent = "Bu cihazdan seçtiğiniz dosya ana üniteye yüklenir. MP3, WAV, OGG, FLAC veya M4A.";
+    $("link-card").classList.add("hidden");
+  }
+}
+
+// ------------------------------------------------------------------ bağlantı kutusu (kurulum + ayarlar)
+
+function buildConnectBox(container) {
+  container.replaceChildren();
+  const list = h("ul", { class: "found" });
+  const status = h("p", { class: "hint" });
+  const host = h("input", { type: "text", placeholder: "ör. 192.168.1.20", autocomplete: "off", inputmode: "decimal" });
+  const port = h("input", { type: "number", value: String(DEFAULT_PORT), min: "1", max: "65535" });
+  const key = h("input", { type: "text", placeholder: "6 haneli PIN", maxlength: "6", inputmode: "numeric", autocomplete: "off", class: "pin-input" });
+  const err = h("p", { class: "form-error" });
+  const connectBtn = h("button", { class: "btn primary", type: "button" }, "Bağlan");
+
+  const scanBtn = h("button", { class: "btn", type: "button" }, "🔍 Ağda ana ünite ara");
+  scanBtn.addEventListener("click", async () => {
+    scanBtn.disabled = true;
+    status.textContent = "Aranıyor…";
+    list.replaceChildren();
+    try {
+      const units = await invoke("discover_units");
+      status.textContent = units.length
+        ? "Bulunan üniteler — birine dokunup PIN'i girin:"
+        : "Ağda ana ünite bulunamadı. IP adresini elle yazabilirsiniz.";
+      for (const u of units) {
+        list.append(
+          h("li", {},
+            h("button", {
+              type: "button",
+              class: "found-item",
+              onclick: (ev) => {
+                host.value = u.host;
+                port.value = String(u.port);
+                list.querySelectorAll(".found-item").forEach((b) => b.classList.remove("sel"));
+                ev.currentTarget.classList.add("sel");
+                key.focus();
+              },
+            },
+              h("b", { text: u.name }),
+              h("span", { text: `${u.host}:${u.port} · v${u.version}` }),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      status.textContent = String(e);
+    } finally {
+      scanBtn.disabled = false;
+    }
+  });
+
+  connectBtn.addEventListener("click", async () => {
+    err.textContent = "";
+    const target = { host: host.value.trim(), port: Number(port.value) || DEFAULT_PORT, key: key.value.trim() };
+    if (!target.host) return (err.textContent = "IP adresini yazın ya da ağda arayın.");
+    if (!/^\d{6}$/.test(target.key)) return (err.textContent = "PIN 6 haneli olmalı.");
+    connectBtn.disabled = true;
+    connectBtn.textContent = "Bağlanıyor…";
+    try {
+      info = await invoke("set_mode", { mode: "remote", target });
+      $("settings-dialog").close();
+      toast(`${info.remote.name || target.host} ana ünitesine bağlandı`);
+      showApp();
+    } catch (e) {
+      err.textContent = String(e);
+    } finally {
+      connectBtn.disabled = false;
+      connectBtn.textContent = "Bağlan";
+    }
+  });
+  key.addEventListener("keydown", (e) => { if (e.key === "Enter") connectBtn.click(); });
+
+  container.append(
+    scanBtn, status, list,
+    h("div", { class: "connect-grid" },
+      h("label", { class: "field" }, h("span", { text: "IP adresi" }), host),
+      h("label", { class: "field port" }, h("span", { text: "Port" }), port),
+    ),
+    h("label", { class: "field" }, h("span", { text: "PIN" }), key),
+    err,
+    connectBtn,
+  );
+  scanBtn.click();
+}
+
+$("choose-main").addEventListener("click", async () => {
+  try {
+    info = await call("set_mode", { mode: "main" });
+    toast("Ana ünite modu açıldı");
+    showApp();
+  } catch (_) {}
+});
+
+$("choose-remote").addEventListener("click", () => {
+  $("setup-choose").classList.add("hidden");
+  $("setup-remote").classList.remove("hidden");
+  buildConnectBox($("connect-box"));
+});
+
+$("setup-back").addEventListener("click", showSetup);
+
+// ------------------------------------------------------------------ ayarlar
+
+$("open-settings").addEventListener("click", async () => {
+  info = await invoke("get_app_info");
+  $("settings-main").classList.toggle("hidden", !isMain());
+  $("settings-remote").classList.toggle("hidden", !isRemote());
+  if (isMain()) {
+    $("s-name").value = info.device_name;
+    const m = info.main || {};
+    $("s-ip").textContent = (m.ips && m.ips.join(", ")) || "bulunamadı";
+    $("s-port").textContent = m.port ?? "—";
+    $("s-pin").textContent = m.key ?? "—";
+    $("s-server-error").textContent = m.server_error ? `Sunucu açılamadı: ${m.server_error}` : "";
+    $("s-mode-text").textContent = "Bu cihaz ana ünite: zilleri çalar ve ağdan yönetilebilir.";
+  } else {
+    const r = info.remote || {};
+    $("s-r-name").textContent = r.name || "—";
+    $("s-r-addr").textContent = `${r.host}:${r.port}`;
+    buildConnectBox($("settings-connect"));
+    $("s-mode-text").textContent = "Bu cihaz uzaktan kumanda: zil çalmaz, ana üniteyi yönetir.";
+  }
+  $("s-version").textContent = `Renstek Announce v${info.version} · ${info.platform}`;
+  $("settings-dialog").showModal();
+});
+
+$("settings-close").addEventListener("click", () => $("settings-dialog").close());
+
+$("s-name-save").addEventListener("click", async () => {
+  await call("set_device_name", { name: $("s-name").value });
+  info = await invoke("get_app_info");
+  renderModeChrome();
+  toast("Ünite adı kaydedildi");
+});
+
+$("s-pin-new").addEventListener("click", async () => {
+  if (!confirm("Yeni PIN üretilsin mi? Bağlı kumandaların yeni PIN ile tekrar bağlanması gerekir.")) return;
+  const key = await call("regen_key");
+  $("s-pin").textContent = key;
+  info = await invoke("get_app_info");
+  renderModeChrome();
+});
+
+$("s-change-mode").addEventListener("click", async () => {
+  const msg = isMain()
+    ? "Mod değiştirilsin mi? Bu cihaz ana ünite olmaktan çıkar ve ZİLLER ÇALMAZ. Zil programı silinmez; tekrar ana ünite seçerseniz geri gelir."
+    : "Mod değiştirilsin mi? Bu cihazın ana üniteyle bağlantısı kesilir.";
+  if (!confirm(msg)) return;
+  info = await call("set_mode", { mode: null });
+  $("settings-dialog").close();
+  showSetup();
+});
 
 // ------------------------------------------------------------------ çizim
 
@@ -118,14 +335,18 @@ function renderClock() {
   if (!volumeDragging) $("volume").value = Math.round(state.schedule.volume * 100);
 }
 
+function playTitle() {
+  return isRemote() ? "Ana ünitede çal" : "Dinle";
+}
+
 function renderBells() {
   const list = $("bells");
   list.replaceChildren();
   const bells = state.schedule.bells;
   $("bells-empty").classList.toggle("hidden", bells.length > 0);
   const sounds = new Set(state.sounds);
-  const nextLabelTime = state.next ? parseLocal(state.next.at) : null;
-  const nextHM = nextLabelTime ? `${pad(nextLabelTime.getHours())}:${pad(nextLabelTime.getMinutes())}` : null;
+  const nextAt = state.next ? parseLocal(state.next.at) : null;
+  const nextHM = nextAt ? `${pad(nextAt.getHours())}:${pad(nextAt.getMinutes())}` : null;
 
   for (const b of bells) {
     const missing = !sounds.has(b.sound);
@@ -136,14 +357,15 @@ function renderBells() {
       title: b.enabled ? "Açık" : "Kapalı",
       "aria-label": `${b.label || b.time} açık/kapalı`,
       onchange: async (e) => {
-        await call("toggle_bell", { id: b.id, enabled: e.target.checked });
+        await call("toggle_bell", { id: b.id, enabled: e.target.checked }).catch(() => {});
         refresh(true);
       },
     });
     toggle.checked = b.enabled;
+    const isNext = b.enabled && nextHM === b.time && state.next.label === b.label;
 
     list.append(
-      h("div", { class: `bell${b.enabled ? "" : " off"}${b.enabled && nextHM === b.time && state.next.label === b.label ? " is-next" : ""}` },
+      h("div", { class: `bell${b.enabled ? "" : " off"}${isNext ? " is-next" : ""}` },
         h("div", { class: "bell-time", text: b.time }),
         h("div", {},
           h("div", { class: "bell-name", text: b.label || "Zil" }),
@@ -155,13 +377,13 @@ function renderBells() {
           ),
         ),
         h("div", { class: "bell-actions" },
-          h("button", { class: "icon-btn", type: "button", title: "Dinle", onclick: () => call("play_sound", { name: b.sound }).then(() => refresh()) }, "▶"),
+          h("button", { class: "icon-btn", type: "button", title: playTitle(), onclick: () => call("play_sound", { name: b.sound }).then(() => refresh()).catch(() => {}) }, "▶"),
           h("button", { class: "icon-btn", type: "button", title: "Düzenle", onclick: () => openDialog(b) }, "✎"),
           h("button", {
             class: "icon-btn danger", type: "button", title: "Sil",
             onclick: async () => {
               if (!confirm(`"${b.label || b.time}" zili silinsin mi?`)) return;
-              await call("delete_bell", { id: b.id });
+              await call("delete_bell", { id: b.id }).catch(() => {});
               refresh(true);
             },
           }, "✕"),
@@ -179,13 +401,13 @@ function renderSounds() {
   for (const name of state.sounds) {
     ul.append(
       h("li", {},
-        h("button", { class: "icon-btn", type: "button", title: "Dinle", onclick: () => call("play_sound", { name }).then(() => refresh()) }, "▶"),
+        h("button", { class: "icon-btn", type: "button", title: playTitle(), onclick: () => call("play_sound", { name }).then(() => refresh()).catch(() => {}) }, "▶"),
         h("span", { class: "name", title: name, text: name }),
         h("button", {
           class: "icon-btn danger", type: "button", title: "Sil",
           onclick: async () => {
             if (!confirm(`"${name}" kütüphaneden silinsin mi?`)) return;
-            await call("delete_sound", { name });
+            await call("delete_sound", { name }).catch(() => {});
             refresh(true);
           },
         }, "✕"),
@@ -196,7 +418,17 @@ function renderSounds() {
 }
 
 async function refresh(force = false) {
-  state = await invoke("get_state");
+  if (refreshing && !force) return;
+  refreshing = true;
+  try {
+    state = await invoke("get_state");
+    $("offline-banner").classList.add("hidden");
+  } catch (e) {
+    if (isRemote()) $("offline-banner").classList.remove("hidden");
+    refreshing = false;
+    return;
+  }
+  refreshing = false;
   renderClock();
   const sk = JSON.stringify(state.schedule.bells) + "|" + JSON.stringify(state.next && state.next.at);
   const so = JSON.stringify(state.sounds);
@@ -210,9 +442,10 @@ async function refresh(force = false) {
   }
 }
 
-// ------------------------------------------------------------------ form
+// ------------------------------------------------------------------ zil formu
 
 function fillSoundSelect(selected) {
+  if (!state) return;
   const sel = $("f-sound");
   const current = selected ?? sel.value;
   sel.replaceChildren(
@@ -223,8 +456,7 @@ function fillSoundSelect(selected) {
 }
 
 function renderDayPicker() {
-  const wrap = $("f-days");
-  wrap.replaceChildren(
+  $("f-days").replaceChildren(
     ...DAY_SHORT.map((d, i) =>
       h("button", {
         type: "button",
@@ -253,15 +485,14 @@ function openDialog(bell) {
 }
 
 async function importSound() {
-  const name = await call("import_sound");
+  if (isRemote()) toast("Dosya ana üniteye yükleniyor…");
+  const name = await call("import_sound").catch(() => null);
   if (name) {
     toast(`"${name}" eklendi`);
     await refresh(true);
   }
   return name;
 }
-
-// ------------------------------------------------------------------ olaylar
 
 $("add-bell").addEventListener("click", () => openDialog(null));
 $("add-sound").addEventListener("click", importSound);
@@ -274,7 +505,7 @@ $("f-sound-add").addEventListener("click", async () => {
 
 $("f-sound-test").addEventListener("click", () => {
   const name = $("f-sound").value;
-  if (name) call("play_sound", { name });
+  if (name) call("play_sound", { name }).catch(() => {});
 });
 
 document.querySelectorAll(".presets button").forEach((btn) =>
@@ -314,18 +545,18 @@ $("bell-form").addEventListener("submit", async (e) => {
 });
 
 $("paused").addEventListener("change", async (e) => {
-  await call("set_paused", { paused: e.target.checked });
+  await call("set_paused", { paused: e.target.checked }).catch(() => {});
   refresh(true);
 });
 
 $("volume").addEventListener("input", () => (volumeDragging = true));
 $("volume").addEventListener("change", async (e) => {
   volumeDragging = false;
-  await call("set_volume", { volume: Number(e.target.value) / 100 });
+  await call("set_volume", { volume: Number(e.target.value) / 100 }).catch(() => {});
 });
 
 $("stop").addEventListener("click", async () => {
-  await call("stop_sound");
+  await call("stop_sound").catch(() => {});
   refresh();
 });
 
@@ -335,12 +566,14 @@ listen("bell-rang", (ev) => {
 });
 listen("bell-error", (ev) => toast(String(ev.payload), true));
 
-refresh(true);
-setInterval(() => refresh(), 1000);
+boot();
 
 // ------------------------------------------------------------------ tarayıcı önizlemesi
+// ?mode=main | ?mode=remote | (boş: kurulum ekranı)
 function mockInvoke(cmd, args = {}) {
+  const startMode = new URLSearchParams(location.search).get("mode");
   const m = (window.__mock ||= {
+    mode: startMode || null,
     schedule: {
       paused: false,
       volume: 0.8,
@@ -356,7 +589,16 @@ function mockInvoke(cmd, args = {}) {
   });
   const now = new Date();
   const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  const appInfo = () => ({
+    mode: m.mode, version: "0.1.0", device_name: "Okul-Zil-PC", platform: "önizleme",
+    main: m.mode === "main" ? { ips: ["192.168.1.20"], port: 47800, key: "482913", server_error: null } : null,
+    remote: m.mode === "remote" ? { host: "192.168.1.20", port: 47800, name: "Atatürk İlkokulu" } : null,
+  });
   switch (cmd) {
+    case "get_app_info": return Promise.resolve(appInfo());
+    case "set_mode": m.mode = args.mode; return Promise.resolve(appInfo());
+    case "discover_units":
+      return new Promise((r) => setTimeout(() => r([{ name: "Atatürk İlkokulu", host: "192.168.1.20", port: 47800, version: "0.1.0" }]), 600));
     case "get_state": {
       const t = new Date(now); t.setHours(12, 20, 0, 0);
       if (t < now) t.setDate(t.getDate() + 1);
@@ -369,17 +611,12 @@ function mockInvoke(cmd, args = {}) {
       m.schedule.bells.push({ id: String(Math.random()), ...args.input });
       m.schedule.bells.sort((a, b) => a.time.localeCompare(b.time));
       return Promise.resolve();
-    case "update_bell":
-      Object.assign(m.schedule.bells.find((b) => b.id === args.id), args.input);
-      return Promise.resolve();
-    case "toggle_bell":
-      m.schedule.bells.find((b) => b.id === args.id).enabled = args.enabled;
-      return Promise.resolve();
-    case "delete_bell":
-      m.schedule.bells = m.schedule.bells.filter((b) => b.id !== args.id);
-      return Promise.resolve();
+    case "update_bell": Object.assign(m.schedule.bells.find((b) => b.id === args.id), args.input); return Promise.resolve();
+    case "toggle_bell": m.schedule.bells.find((b) => b.id === args.id).enabled = args.enabled; return Promise.resolve();
+    case "delete_bell": m.schedule.bells = m.schedule.bells.filter((b) => b.id !== args.id); return Promise.resolve();
     case "set_paused": m.schedule.paused = args.paused; return Promise.resolve();
     case "set_volume": m.schedule.volume = args.volume; return Promise.resolve();
+    case "regen_key": return Promise.resolve("120458");
     case "import_sound": return Promise.resolve(null);
     default: return Promise.resolve();
   }

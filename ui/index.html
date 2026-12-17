@@ -7,66 +7,118 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header class="top">
-    <div class="brand">
-      <img src="assets/icon.svg" alt="" class="brand-icon" />
-      <div class="brand-text"><b>renstek</b> <span>announce</span></div>
-    </div>
-    <div class="top-controls">
-      <label class="volume" title="Ses düzeyi">
-        <span class="vol-icon" aria-hidden="true">🔊</span>
-        <input id="volume" type="range" min="0" max="100" step="1" aria-label="Ses düzeyi" />
-      </label>
-      <label class="switch-row" title="Açıkken hiçbir zil çalmaz">
-        <span>Tatil modu</span>
-        <input id="paused" type="checkbox" class="switch" />
-      </label>
-    </div>
-  </header>
+  <!-- ============================================================ İLK KURULUM -->
+  <section id="setup" class="setup hidden">
+    <div class="setup-inner">
+      <div class="setup-brand">
+        <img src="assets/icon.svg" alt="" />
+        <div class="brand-text"><b>renstek</b> <span>announce</span></div>
+      </div>
 
-  <section class="hero">
-    <div class="clock">
-      <div id="clock" class="clock-time">--:--:--</div>
-      <div id="date" class="clock-date"></div>
+      <div id="setup-choose">
+        <h1>Bu cihaz nasıl kullanılacak?</h1>
+        <p class="setup-sub">Seçiminizi daha sonra Ayarlar'dan değiştirebilirsiniz.</p>
+        <div class="mode-cards">
+          <button class="mode-card" id="choose-main" type="button">
+            <span class="mode-ico" aria-hidden="true">
+              <svg viewBox="0 0 48 48"><rect x="6" y="14" width="14" height="20" rx="3"/><path d="M20 16l12-8v32l-12-8"/><path d="M37 17a9 9 0 0 1 0 14M41 12a15 15 0 0 1 0 24" fill="none"/></svg>
+            </span>
+            <span class="mode-title">Ana ünite</span>
+            <span class="mode-desc">Bu cihaz hoparlöre / anfiye bağlı. Zilleri bu cihaz çalar; diğer cihazlar buna bağlanıp yönetebilir.</span>
+            <span class="mode-tag">Okuldaki zil bilgisayarı için</span>
+          </button>
+          <button class="mode-card" id="choose-remote" type="button">
+            <span class="mode-ico" aria-hidden="true">
+              <svg viewBox="0 0 48 48"><rect x="14" y="6" width="20" height="36" rx="4"/><path d="M21 36h6"/><path d="M6 18a14 14 0 0 1 0 12M2 14a20 20 0 0 1 0 20" fill="none" transform="translate(4 0)"/></svg>
+            </span>
+            <span class="mode-title">Uzaktan kumanda</span>
+            <span class="mode-desc">Aynı ağdaki bir ana üniteyi yönetir: zil ekler, saat değiştirir, ses yükler, tatil modunu açar. Kendisi zil çalmaz.</span>
+            <span class="mode-tag">Müdür odası, telefon, tablet için</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="setup-remote" class="hidden">
+        <button class="link-btn" id="setup-back" type="button">← Geri</button>
+        <h1>Ana üniteye bağlan</h1>
+        <p class="setup-sub">Ana ünitenin ekranındaki <b>Uzaktan kontrol</b> kartında IP adresi ve PIN yazar.</p>
+        <div class="connect" id="connect-box"></div>
+      </div>
     </div>
-    <div class="next" id="next-card">
-      <div class="next-label">Sıradaki zil</div>
-      <div class="next-main"><span id="next-time">—</span> <span id="next-name"></span></div>
-      <div class="next-sub" id="next-in"></div>
-    </div>
-    <button id="stop" class="btn stop hidden" type="button">■ Sesi durdur</button>
   </section>
 
-  <div id="paused-banner" class="banner hidden">Tatil modu açık — hiçbir zil çalmayacak.</div>
-
-  <main>
-    <section class="panel">
-      <div class="panel-head">
-        <h2>Zil programı</h2>
-        <button id="add-bell" class="btn primary" type="button">+ Zil ekle</button>
+  <!-- ============================================================ UYGULAMA -->
+  <div id="app" class="hidden">
+    <header class="top">
+      <div class="brand">
+        <img src="assets/icon.svg" alt="" class="brand-icon" />
+        <div class="brand-text"><b>renstek</b> <span>announce</span></div>
+        <span id="mode-badge" class="mode-badge"></span>
       </div>
-      <div id="bells" class="bells"></div>
-      <p id="bells-empty" class="empty hidden">
-        Henüz zil yok. <b>+ Zil ekle</b> ile ilk zili oluşturun (ör. 10:40 · 1. Teneffüs).
-      </p>
+      <div class="top-controls">
+        <label class="volume" title="Ses düzeyi">
+          <span class="vol-icon" aria-hidden="true">🔊</span>
+          <input id="volume" type="range" min="0" max="100" step="1" aria-label="Ses düzeyi" />
+        </label>
+        <label class="switch-row" title="Açıkken hiçbir zil çalmaz">
+          <span>Tatil modu</span>
+          <input id="paused" type="checkbox" class="switch" />
+        </label>
+        <button id="open-settings" class="icon-btn big" type="button" title="Ayarlar" aria-label="Ayarlar">⚙</button>
+      </div>
+    </header>
+
+    <div id="offline-banner" class="banner error hidden">
+      Ana üniteye ulaşılamıyor. Aynı ağda ve açık olduğundan emin olun; bağlantı otomatik tekrar denenecek.
+    </div>
+
+    <section class="hero">
+      <div class="clock">
+        <div id="clock" class="clock-time">--:--:--</div>
+        <div id="date" class="clock-date"></div>
+      </div>
+      <div class="next" id="next-card">
+        <div class="next-label">Sıradaki zil</div>
+        <div class="next-main"><span id="next-time">—</span> <span id="next-name"></span></div>
+        <div class="next-sub" id="next-in"></div>
+      </div>
+      <div class="link-card hidden" id="link-card">
+        <div class="next-label">Uzaktan kontrol</div>
+        <div class="link-main"><span id="link-addr">—</span></div>
+        <div class="link-sub">PIN <b id="link-pin">——————</b></div>
+      </div>
+      <button id="stop" class="btn stop hidden" type="button">■ Sesi durdur</button>
     </section>
 
-    <section class="panel">
-      <div class="panel-head">
-        <h2>Ses kütüphanesi</h2>
-        <button id="add-sound" class="btn" type="button">+ Ses dosyası ekle</button>
-      </div>
-      <p class="hint">MP3, WAV, OGG, FLAC veya M4A. Dosyalar uygulamanın içine kopyalanır.</p>
-      <ul id="sounds" class="sounds"></ul>
-      <p id="sounds-empty" class="empty hidden">Henüz ses dosyası yok.</p>
-    </section>
-  </main>
+    <div id="paused-banner" class="banner hidden">Tatil modu açık — hiçbir zil çalmayacak.</div>
 
-  <footer class="foot">
-    Pencereyi kapatınca uygulama sistem tepsisinde çalışmaya devam eder. · Renstek Otomasyon Yazılım
-  </footer>
+    <main>
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Zil programı</h2>
+          <button id="add-bell" class="btn primary" type="button">+ Zil ekle</button>
+        </div>
+        <div id="bells" class="bells"></div>
+        <p id="bells-empty" class="empty hidden">
+          Henüz zil yok. <b>+ Zil ekle</b> ile ilk zili oluşturun (ör. 10:40 · 1. Teneffüs).
+        </p>
+      </section>
 
-  <!-- Zil ekle / düzenle -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Ses kütüphanesi</h2>
+          <button id="add-sound" class="btn" type="button">+ Ses dosyası ekle</button>
+        </div>
+        <p class="hint" id="sounds-hint">MP3, WAV, OGG, FLAC veya M4A. Dosyalar uygulamanın içine kopyalanır.</p>
+        <ul id="sounds" class="sounds"></ul>
+        <p id="sounds-empty" class="empty hidden">Henüz ses dosyası yok.</p>
+      </section>
+    </main>
+
+    <footer class="foot" id="footer"></footer>
+  </div>
+
+  <!-- ============================================================ ZİL FORMU -->
   <dialog id="bell-dialog">
     <form id="bell-form" method="dialog">
       <h3 id="bell-dialog-title">Zil ekle</h3>
@@ -101,6 +153,55 @@
         <button type="submit" class="btn primary">Kaydet</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- ============================================================ AYARLAR -->
+  <dialog id="settings-dialog">
+    <div class="settings">
+      <div class="settings-head">
+        <h3>Ayarlar</h3>
+        <button class="icon-btn" id="settings-close" type="button" aria-label="Kapat">✕</button>
+      </div>
+
+      <div id="settings-main" class="hidden">
+        <div class="field">
+          <span>Bu ünitenin adı</span>
+          <div class="sound-row">
+            <input id="s-name" type="text" maxlength="60" />
+            <button id="s-name-save" class="btn small" type="button">Kaydet</button>
+          </div>
+          <small class="hint">Kumandalar ağda ararken bu adı görür (ör. "Atatürk İlkokulu – Ana Bina").</small>
+        </div>
+        <div class="field">
+          <span>Uzaktan kontrol bağlantısı</span>
+          <div class="kv"><span>IP adresi</span><b id="s-ip">—</b></div>
+          <div class="kv"><span>Port</span><b id="s-port">—</b></div>
+          <div class="kv"><span>PIN</span><b id="s-pin" class="pin">——————</b>
+            <button id="s-pin-new" class="link-btn" type="button">Yeni PIN üret</button></div>
+          <p id="s-server-error" class="form-error"></p>
+          <small class="hint">Kumanda cihazı aynı ağda olmalı. Windows ilk açılışta güvenlik duvarı izni sorarsa "İzin ver"i seçin.</small>
+        </div>
+      </div>
+
+      <div id="settings-remote" class="hidden">
+        <div class="field">
+          <span>Bağlı olunan ana ünite</span>
+          <div class="kv"><span>Ad</span><b id="s-r-name">—</b></div>
+          <div class="kv"><span>Adres</span><b id="s-r-addr">—</b></div>
+        </div>
+        <div class="field">
+          <span>Başka bir üniteye bağlan</span>
+          <div class="connect" id="settings-connect"></div>
+        </div>
+      </div>
+
+      <div class="field danger-zone">
+        <span>Çalışma modu</span>
+        <p class="hint" id="s-mode-text"></p>
+        <button id="s-change-mode" class="btn" type="button">Modu değiştir…</button>
+      </div>
+      <p class="version" id="s-version"></p>
+    </div>
   </dialog>
 
   <div id="toast" class="toast hidden" role="status"></div>
