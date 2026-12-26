@@ -421,6 +421,10 @@ dialog h3 { margin: 0; font-size: 19px; }
 .link-sub { color: var(--ink-2); margin-top: 2px; }
 .link-sub b { color: var(--ink); letter-spacing: .15em; font-variant-numeric: tabular-nums; }
 
+.banner.update { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #fff1e8; color: #7a3206; border-color: #f6cfb4; }
+.banner.update.hidden { display: none; }
+.banner.update span { flex: 1 1 200px; }
+#s-update .btn { align-self: flex-start; }
 .banner.error { background: #fbe5e3; color: #8a2119; border-color: #f2c2bd; }
 
 .settings { padding: 22px; display: flex; flex-direction: column; gap: 18px; max-height: 85vh; overflow: auto; }

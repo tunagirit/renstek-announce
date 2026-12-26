@@ -27,3 +27,8 @@ rodio = { version = "0.20", default-features = false, features = ["symphonia-mp3
 tiny_http = "0.12"
 ureq = { version = "2", default-features = false, features = ["json"] }
 url = "2"
+
+# Uygulama içi güncelleme (masaüstü). native-certs: okul ağlarının kendi sertifikası da tanınsın.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+ureq = { version = "2", default-features = false, features = ["json", "tls", "native-certs", "proxy-from-env"] }
+sha2 = "0.10"

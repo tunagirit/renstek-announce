@@ -72,6 +72,12 @@
       Ana üniteye ulaşılamıyor. Aynı ağda ve açık olduğundan emin olun; bağlantı otomatik tekrar denenecek.
     </div>
 
+    <div id="update-banner" class="banner update hidden">
+      <span id="update-text" role="status"></span>
+      <button id="update-go" class="btn small primary" type="button">Güncelle</button>
+      <button id="update-later" class="btn small" type="button">Sonra</button>
+    </div>
+
     <section class="hero">
       <div class="clock">
         <div id="clock" class="clock-time">--:--:--</div>
@@ -199,6 +205,11 @@
         <span>Çalışma modu</span>
         <p class="hint" id="s-mode-text"></p>
         <button id="s-change-mode" class="btn" type="button">Modu değiştir…</button>
+      </div>
+      <div class="field hidden" id="s-update">
+        <span>Uygulama güncellemesi</span>
+        <p class="hint" id="s-update-text"></p>
+        <button id="s-update-btn" class="btn" type="button">Güncellemeleri denetle</button>
       </div>
       <p class="version" id="s-version"></p>
     </div>

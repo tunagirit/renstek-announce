@@ -271,6 +271,7 @@ $("open-settings").addEventListener("click", async () => {
     buildConnectBox($("settings-connect"));
     $("s-mode-text").textContent = "Bu cihaz uzaktan kumanda: zil çalmaz, ana üniteyi yönetir.";
   }
+  renderUpdate();
   $("s-version").textContent = `Renstek Announce v${info.version} · ${info.platform}`;
   $("settings-dialog").showModal();
 });
@@ -560,6 +561,78 @@ $("stop").addEventListener("click", async () => {
   refresh();
 });
 
+// ------------------------------------------------------------------ güncelleme
+// info.update: launcher (Renstek Launcher yapar) | install | page (indirme sayfası açılır) | none
+
+const upd = { version: null, busy: false, percent: null, later: null, note: "" };
+
+function renderUpdate() {
+  const how = info ? info.update : "none", v = upd.version;
+  const loading = upd.percent == null ? "Güncelleme başlatılıyor…" : upd.percent < 100 ? `İndiriliyor… %${upd.percent}` : "Kuruluyor… Uygulama birazdan yeniden açılacak.";
+  const label = how === "page" ? "İndirme sayfasını aç" : "Güncelle";
+  $("update-banner").classList.toggle("hidden", !v || (upd.later === v && !upd.busy));
+  $("update-text").textContent = upd.busy ? loading : `Yeni sürüm hazır: v${v}`;
+  $("update-go").textContent = label;
+  $("update-go").classList.toggle("hidden", upd.busy);
+  $("update-later").classList.toggle("hidden", upd.busy);
+  $("s-update").classList.toggle("hidden", !how || how === "none");
+  $("s-update-text").textContent = how === "launcher" ? "Güncellemeleri Renstek Launcher yapar."
+    : upd.busy ? loading : v ? `Yeni sürüm hazır: v${v}` : upd.note || `Kurulu sürüm: v${info?.version}`;
+  $("s-update-btn").classList.toggle("hidden", how === "launcher" || upd.busy);
+  $("s-update-btn").textContent = v ? label : "Güncellemeleri denetle";
+}
+
+async function checkUpdate(quiet) {
+  if (upd.busy || !info || !["install", "page"].includes(info.update)) return;
+  try {
+    upd.version = await invoke("update_check");
+    upd.note = upd.version ? "" : "Uygulama güncel.";
+  } catch (e) {
+    if (!quiet) upd.note = String(e);
+  }
+  renderUpdate();
+}
+
+async function installUpdate() {
+  if (upd.busy) return;
+  if (info.update === "install") {
+    const s = isMain() && state && !state.schedule.paused && state.next ? state.next.seconds : null;
+    const soon = s != null && s < 600 ? ` DİKKAT: sıradaki zil ${humanizeSeconds(s)}.` : "";
+    const msg = isMain()
+      ? `v${upd.version} kurulsun mu? Uygulama kapanıp yeniden açılır; bu sürede ZİL ÇALMAZ.${soon}`
+      : `v${upd.version} kurulsun mu? Uygulama kapanıp yeniden açılır.`;
+    if (!confirm(msg)) return;
+    upd.busy = true;
+    upd.percent = null;
+    renderUpdate();
+  }
+  await call("update_install").catch(() => {});
+  upd.busy = false;
+  renderUpdate();
+}
+
+listen("update-progress", (ev) => {
+  upd.percent = ev.payload.percent;
+  renderUpdate();
+});
+$("update-go").addEventListener("click", installUpdate);
+$("update-later").addEventListener("click", () => { upd.later = upd.version; renderUpdate(); });
+$("s-update-btn").addEventListener("click", async () => {
+  if (upd.version) return installUpdate();
+  $("s-update-text").textContent = "Denetleniyor…";
+  $("s-update-btn").disabled = true;
+  await checkUpdate(false);
+  $("s-update-btn").disabled = false;
+});
+// ana ünite aylarca açık kalabilir: açılışta ve günde bir denetle
+async function dailyUpdateCheck() {
+  info = await invoke("get_app_info");   // Launcher sonradan kurulmuş ya da kaldırılmış olabilir
+  if (info.update === "launcher") { upd.version = null; renderUpdate(); }
+  await checkUpdate(true);
+}
+setTimeout(() => dailyUpdateCheck().catch(() => {}), 5000);
+setInterval(() => dailyUpdateCheck().catch(() => {}), 24 * 3600 * 1000);
+
 listen("bell-rang", (ev) => {
   toast(`🔔 ${ev.payload.label || "Zil"} çalıyor`);
   refresh();
@@ -585,18 +658,19 @@ function mockInvoke(cmd, args = {}) {
         { id: "e", label: "İstiklal Marşı", time: "16:40", days: [4], sound: "istiklal-marsi.mp3", enabled: true },
       ],
     },
-    sounds: ["ders-zili.mp3", "istiklal-marsi.mp3", "ogle-muzigi.mp3", "teneffus.mp3"],
+    sounds: ["Anons gongu.mp3", "Çan.mp3", "Ding dong.mp3", "Melodi.mp3", "Okul zili.mp3", "ders-zili.mp3", "istiklal-marsi.mp3", "ogle-muzigi.mp3", "teneffus.mp3"],
   });
   const now = new Date();
   const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   const appInfo = () => ({
-    mode: m.mode, version: "0.1.0", device_name: "Okul-Zil-PC", platform: "önizleme",
+    mode: m.mode, version: "0.2.0", device_name: "Okul-Zil-PC", platform: "önizleme", update: new URLSearchParams(location.search).get("update") || "install",
     main: m.mode === "main" ? { ips: ["192.168.1.20"], port: 47800, key: "482913", server_error: null } : null,
     remote: m.mode === "remote" ? { host: "192.168.1.20", port: 47800, name: "Atatürk İlkokulu" } : null,
   });
   switch (cmd) {
     case "get_app_info": return Promise.resolve(appInfo());
     case "set_mode": m.mode = args.mode; return Promise.resolve(appInfo());
+    case "update_check": return Promise.resolve("0.3.0");
     case "discover_units":
       return new Promise((r) => setTimeout(() => r([{ name: "Atatürk İlkokulu", host: "192.168.1.20", port: 47800, version: "0.1.0" }]), 600));
     case "get_state": {

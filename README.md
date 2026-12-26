@@ -1,4 +1,4 @@
-# Renstek Announce v0.1
+# Renstek Announce
 
 Saatli zil ve anons uygulaması. Belirlenen saatte, seçilen günlerde, seçilen ses dosyasını
 (ör. teneffüs zili) çalar. Rust + Tauri 2 ile yazıldı; tek kod tabanından Windows, macOS,
@@ -33,6 +33,7 @@ Ağ ayrıntıları:
 - Gün seçimi (Hafta içi / Her gün kısayolları)
 - Ses kütüphanesi: MP3, WAV, OGG, FLAC, M4A. Dosyalar uygulama klasörüne **kopyalanır**;
   orijinal dosya silinse ya da taşınsa da zil çalar.
+- 5 hazır zil sesi: Okul zili, Melodi, Ding dong, Çan, Anons gongu. İlk açılışta kütüphaneye eklenir, istenmeyen silinebilir
 - "Sıradaki zil" ve geri sayım
 - Tatil modu (tek tuşla tüm zilleri durdurur)
 - Ses düzeyi, çalan sesi durdurma
@@ -45,6 +46,14 @@ Ağ ayrıntıları:
   - Ses aygıtı yoksa uygulama çökmez, bir sonraki zilde tekrar dener.
   - Bozuk ayar dosyası `schedule.bozuk.json` olarak yedeklenir.
 
+## Güncelleme
+
+- Uygulama açılışta ve günde bir kez yeni sürümü denetler, varsa haber verir. Kendiliğinden kurmaz; ⚙ Ayarlar'dan da denetlenebilir.
+- Windows (`.exe` kurulumu) ve AppImage kendini günceller. macOS, `.deb`, `.rpm` ve `.msi` indirme sayfasını açar.
+- İnen dosya kurulmadan önce SHA-256 özetiyle doğrulanır.
+- Bilgisayarda **Renstek Launcher** varsa bu özellik kapanır, güncellemeyi Launcher yapar. Launcher kaldırılırsa yeniden açılır.
+- Telefon ve tablette uygulama içi güncelleme yoktur.
+
 ## Klasör yapısı
 
 ```
@@ -55,6 +64,8 @@ src-tauri/src/
   remote.rs             Kumanda istemcisi ve ağda ana ünite arama
   config.rs             Mod ayarları (config.json)
   audio.rs              Ses çalma (rodio)
+  update.rs             Uygulama içi güncelleme
+  ../sounds/            Hazır zil sesleri ve onları üreten betik
   icons/                Uygulama ikonları (source-1024.png = ana kaynak)
 ui/                     Arayüz (HTML/CSS/JS, derleme adımı yok)
 branding/               Renstek Announce logo dosyaları (SVG + PNG)
@@ -97,7 +108,7 @@ Her işletim sisteminin paketi kendi işletim sisteminde üretilir. Yeni sürüm
 etiket (tag) gönderin; `.github/workflows/release.yml` Windows, macOS, Linux ve Android
 paketlerini derleyip GitHub Release olarak yayınlar.
 
-Testler: `cargo test -p announce-core`
+Testler: `cargo test`
 
 Arayüzü derlemeden görmek için `ui/index.html` dosyasını tarayıcıda açabilirsiniz;
 örnek verilerle çalışan bir önizleme modu açılır.

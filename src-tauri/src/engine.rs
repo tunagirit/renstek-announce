@@ -17,6 +17,30 @@ use crate::audio::Audio;
 
 pub const AUDIO_EXTS: [&str; 5] = ["mp3", "wav", "ogg", "flac", "m4a"];
 
+/// Uygulamayla gelen zil sesleri (src-tauri/sounds/uret.py üretir).
+const READY_SOUNDS: [(&str, &[u8]); 5] = [
+    ("Okul zili.mp3", include_bytes!("../sounds/okul-zili.mp3")),
+    ("Melodi.mp3", include_bytes!("../sounds/melodi.mp3")),
+    ("Ding dong.mp3", include_bytes!("../sounds/ding-dong.mp3")),
+    ("Çan.mp3", include_bytes!("../sounds/can.mp3")),
+    ("Anons gongu.mp3", include_bytes!("../sounds/anons-gongu.mp3")),
+];
+
+/// Hazır sesleri kütüphaneye bir kez kopyalar: kullanıcı silerse geri gelmez, aynı adlı dosyası varsa ona dokunulmaz.
+fn add_ready_sounds(data_dir: &Path, sounds_dir: &Path) -> std::io::Result<()> {
+    let mark = data_dir.join("hazir-sesler.txt");
+    if mark.exists() {
+        return Ok(());
+    }
+    for (name, bytes) in READY_SOUNDS {
+        let path = sounds_dir.join(name);
+        if !path.exists() {
+            fs::write(path, bytes)?;
+        }
+    }
+    fs::write(mark, "Hazır zil sesleri eklendi. Bu dosya silinirse yeniden eklenir.\n")
+}
+
 pub type Res<T> = Result<T, String>;
 
 pub struct Engine {
@@ -32,6 +56,9 @@ impl Engine {
         let schedule_path = data_dir.join("schedule.json");
         let sounds_dir = data_dir.join("sounds");
         fs::create_dir_all(&sounds_dir).map_err(|e| e.to_string())?;
+        if let Err(e) = add_ready_sounds(data_dir, &sounds_dir) {
+            eprintln!("[announce] hazır sesler eklenemedi: {e}");
+        }
         let schedule = Schedule::load(&schedule_path).unwrap_or_else(|e| {
             eprintln!("[announce] schedule.json okunamadı ({e}); yedeklenip sıfırlanıyor");
             let _ = fs::rename(&schedule_path, data_dir.join("schedule.bozuk.json"));
@@ -223,4 +250,29 @@ fn unique_name(dir: &Path, name: &str) -> String {
         None => (name.to_string(), String::new()),
     };
     (2..).map(|i| format!("{stem} ({i}){ext}")).find(|n| !dir.join(n).exists()).unwrap()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ready_sounds_are_added_once_and_play() {
+        let dir = std::env::temp_dir().join(format!("announce-{}", Uuid::new_v4()));
+        let sounds = dir.join("sounds");
+        fs::create_dir_all(&sounds).unwrap();
+        fs::write(sounds.join("Melodi.mp3"), b"benim").unwrap();
+        add_ready_sounds(&dir, &sounds).unwrap();
+        assert_eq!(fs::read_dir(&sounds).unwrap().count(), 5);
+        assert_eq!(fs::read(sounds.join("Melodi.mp3")).unwrap(), b"benim"); // kullanıcının dosyası korunur
+        fs::remove_file(sounds.join("Çan.mp3")).unwrap();
+        add_ready_sounds(&dir, &sounds).unwrap();
+        assert!(!sounds.join("Çan.mp3").exists()); // silinen geri gelmez
+        fs::remove_dir_all(&dir).unwrap();
+        for (name, bytes) in READY_SOUNDS {
+            assert_eq!(sanitize(name), name);
+            let samples = rodio::Decoder::new(std::io::Cursor::new(bytes)).unwrap().count();
+            assert!(samples > 44100 * 4, "{name}: {samples}");
+        }
+    }
 }

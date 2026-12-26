@@ -15,6 +15,7 @@ mod config;
 mod engine;
 mod remote;
 mod server;
+mod update;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -241,6 +242,7 @@ struct AppInfo {
     version: &'static str,
     device_name: String,
     platform: &'static str,
+    update: update::Method,
     main: Option<MainInfo>,
     remote: Option<RemoteInfo>,
 }
@@ -267,6 +269,7 @@ fn app_info(ctx: &AppCtx) -> AppInfo {
         version: VERSION,
         device_name: cfg.device_name,
         platform: std::env::consts::OS,
+        update: update::method(),
         main,
         remote,
     }
@@ -358,6 +361,25 @@ fn set_device_name(ctx: State<'_, AppCtx>, name: String) -> Res<()> {
     cfg.save(&ctx.config_path())?;
     *ctx.shared.name.write().unwrap() = name;
     Ok(())
+}
+
+// ------------------------------------------------------------------ güncelleme
+
+/// Yeni sürüm varsa numarası; güncellemeyi Launcher yapıyorsa hep `None`.
+#[tauri::command]
+async fn update_check() -> Res<Option<String>> {
+    blocking(update::check).await
+}
+
+/// İndirir, doğrular, kurar ve uygulamayı yeniden açar (ya da indirme sayfasını açar).
+#[tauri::command]
+async fn update_install(app: AppHandle) -> Res<()> {
+    static BUSY: Mutex<()> = Mutex::new(());
+    blocking(move || {
+        let _one = BUSY.try_lock().map_err(|_| "Güncelleme zaten sürüyor.")?;
+        update::install(&app)
+    })
+    .await
 }
 
 // ------------------------------------------------------------------ zil komutları
@@ -553,6 +575,8 @@ pub fn run() {
             delete_sound,
             play_sound,
             stop_sound,
+            update_check,
+            update_install,
         ])
         .run(tauri::generate_context!())
         .expect("Renstek Announce başlatılamadı");
