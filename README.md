@@ -1,144 +1,96 @@
-# Renstek Announce
+<p align="center">
+  <img src="docs/afis.png" alt="Renstek Announce">
+</p>
 
-Saatli zil ve anons uygulaması. Belirlenen saatte, seçilen günlerde, seçilen ses dosyasını
-(ör. teneffüs zili) çalar. Rust + Tauri 2 ile yazıldı; tek kod tabanından Windows, macOS,
-Linux, Android ve iOS hedeflenir.
+<p align="center">
+  <a href="https://github.com/tunagirit/renstek-announce/releases/latest"><img src="https://img.shields.io/badge/⬇_Download-F26B1F?style=for-the-badge" alt="⬇ Download"></a>
+</p>
 
-## İndir
+<p align="center">
+  <img src="https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white" alt="Rust">
+  <img src="https://img.shields.io/badge/Tauri-24C8DB?style=for-the-badge&logo=tauri&logoColor=white" alt="Tauri">
+  <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript">
+  <img src="https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white" alt="HTML5">
+  <img src="https://img.shields.io/badge/CSS-663399?style=for-the-badge&logo=css&logoColor=white" alt="CSS">
+</p>
 
-Kurulum dosyaları: [Releases](../../releases/latest) sayfası (Windows `.exe`/`.msi`,
-macOS `.dmg`, Linux `.deb`/`.AppImage`/`.rpm`, Android `.apk`).
+<p align="center">
+  <a href="https://github.com/tunagirit/renstek-announce/releases/latest"><img src="https://img.shields.io/github/v/release/tunagirit/renstek-announce?label=version&color=F26B1F" alt="Latest version"></a>
+  <img src="https://img.shields.io/badge/Windows_%7C_macOS_%7C_Linux_%7C_Android-455a64" alt="Windows | macOS | Linux | Android">
+  <img src="https://img.shields.io/badge/license-All%20rights%20reserved-b71c1c" alt="All rights reserved">
+</p>
 
-## İki çalışma modu
+<p align="center"><a href="#english">English</a> · <a href="#türkçe">Türkçe</a></p>
 
-İlk açılışta seçilir; sonra ⚙ Ayarlar → *Modu değiştir* ile değiştirilebilir.
+<p align="center">
+  <img src="docs/ekran.png" width="85%" alt="Renstek Announce">
+</p>
 
-| Mod | Ne yapar | Nerede kullanılır |
-|---|---|---|
-| **Ana ünite** | Zil programını tutar ve zamanı gelince sesi çalar. Yerel ağda PIN korumalı bir sunucu açar. | Okuldaki hoparlöre / anfiye bağlı bilgisayar (Windows/Linux mini PC, Raspberry Pi) |
-| **Uzaktan kumanda** | Ağdaki ana üniteyi bulur (ya da IP + PIN ile bağlanır); zil ekler, saat değiştirir, ses yükler, tatil modunu açar. Kendisi zil çalmaz. | Müdür odası bilgisayarı, telefon, tablet |
+---
 
-Bağlanmak için ana ünitenin ekranındaki **Uzaktan kontrol** kartında IP adresi ve
-6 haneli **PIN** yazar. Kumandada *Ağda ana ünite ara* ile bulun, PIN'i girin.
+<a id="english"></a>
 
-Ağ ayrıntıları:
-- HTTP API: TCP **47800** (her istek `X-Announce-Key: <PIN>` başlığı ister)
-- Keşif: UDP **47801** yayını
-- Windows ilk açılışta güvenlik duvarı izni sorar: *Özel ağlar* için **İzin ver**.
-- Kumanda ile ana ünite aynı yerel ağda olmalı (internet üzerinden erişim bu sürümde yok).
+## 🇬🇧 English
 
-## Bu sürümde neler var
+### What is it?
+**Renstek Announce** rings the school bell on time. Set the hours, the days and the sound; the computer connected to the speakers does the rest.
 
-- Zil ekleme, düzenleme, silme, tek tek açma/kapama
-- Gün seçimi (Hafta içi / Her gün kısayolları)
-- Ses kütüphanesi: MP3, WAV, OGG, FLAC, M4A. Dosyalar uygulama klasörüne **kopyalanır**;
-  orijinal dosya silinse ya da taşınsa da zil çalar.
-- 5 hazır zil sesi: Okul zili, Melodi, Ding dong, Çan, Anons gongu. İlk açılışta kütüphaneye eklenir, istenmeyen silinebilir
-- "Sıradaki zil" ve geri sayım
-- Tatil modu (tek tuşla tüm zilleri durdurur)
-- Ses düzeyi, çalan sesi durdurma
-- Masaüstünde pencere kapatılınca uygulama **sistem tepsisinde çalışmaya devam eder**.
-  Tamamen kapatmak için tepsi simgesi → *Çıkış*.
-- Güvenlik ayrıntıları:
-  - Aynı zil aynı gün iki kez çalmaz.
-  - Bilgisayar kısa süre takılırsa (90 sn'ye kadar) kaçan zil yine çalar; uzun uykudan
-    sonra eski ziller çalmaz (sabah zili öğlen çalmasın diye).
-  - Ses aygıtı yoksa uygulama çökmez, bir sonraki zilde tekrar dener.
-  - Bozuk ayar dosyası `schedule.bozuk.json` olarak yedeklenir.
-
-## Güncelleme
-
-- Uygulama açılışta ve günde bir kez yeni sürümü denetler, varsa haber verir. Kendiliğinden kurmaz; ⚙ Ayarlar'dan da denetlenebilir.
-- Windows (`.exe` kurulumu) ve AppImage kendini günceller. macOS, `.deb`, `.rpm` ve `.msi` indirme sayfasını açar.
-- İnen dosya kurulmadan önce SHA-256 özetiyle doğrulanır.
-- Bilgisayarda **Renstek Launcher** varsa bu özellik kapanır, güncellemeyi Launcher yapar. Launcher kaldırılırsa yeniden açılır.
-- Telefon ve tablette uygulama içi güncelleme yoktur.
-
-## Klasör yapısı
-
-```
-crates/announce-core/   Zamanlama, veri modeli ve ağ API tanımları (platformdan bağımsız, testli)
-src-tauri/src/
-  engine.rs             Ana ünite motoru: zil programı, ses kütüphanesi, zamanlayıcı
-  server.rs             Ana ünitenin ağ sunucusu (HTTP + UDP keşif)
-  remote.rs             Kumanda istemcisi ve ağda ana ünite arama
-  config.rs             Mod ayarları (config.json)
-  audio.rs              Ses çalma (rodio)
-  update.rs             Uygulama içi güncelleme
-  ../sounds/            Hazır zil sesleri ve onları üreten betik
-  icons/                Uygulama ikonları (source-1024.png = ana kaynak)
-ui/                     Arayüz (HTML/CSS/JS, derleme adımı yok)
-branding/               Renstek Announce logo dosyaları (SVG + PNG)
-.github/workflows/      Windows/macOS/Linux kurulum dosyalarını otomatik üreten iş akışı
-```
-
-Ayarlar ve sesler şurada tutulur:
-
-| Platform | Klasör |
+### ✨ Highlights
+| | |
 |---|---|
-| Windows | `%APPDATA%\com.renstek.announce\` |
-| macOS | `~/Library/Application Support/com.renstek.announce/` |
-| Linux | `~/.local/share/com.renstek.announce/` |
+| ⏰ **Scheduled bells** | Name, time, days and sound for every bell. The next bell and the countdown are always on screen. |
+| 🎵 **Ready-made sounds** | School bell, Melody, Ding dong, Bell and Announcement gong. Add your own MP3, WAV, OGG, FLAC or M4A files. |
+| 📱 **Remote control** | Manage the main unit from the office computer, a phone or a tablet on the same network, protected by a PIN. |
+| 🏖️ **Holiday mode** | One switch silences every bell. |
+| 🛟 **Built to keep ringing** | Closing the window keeps it running in the tray. A bell never rings twice, and old bells don't ring after a long sleep. |
+| 🔄 **Updates** | The app tells you about new versions, and asks before installing because bells don't ring during an update. With [Renstek Launcher](https://github.com/tunagirit/renstek-launcher) on the computer, the Launcher does it. |
 
-## Kurulum (geliştirici makinesi)
+### 🔀 Two modes
+| Mode | What it does | Where |
+|---|---|---|
+| **Main unit** | Keeps the schedule and plays the bells. | The computer connected to the speakers or amplifier |
+| **Remote control** | Finds the main unit on the network and manages it. Doesn't ring itself. | Office computer, phone, tablet |
 
-1. Rust: https://rustup.rs
-2. Tauri ön gereksinimleri: https://v2.tauri.app/start/prerequisites/
-   - Windows: Visual Studio Build Tools (C++), WebView2 (Windows 10/11'de hazır)
-   - macOS: Xcode Command Line Tools
-   - Linux (Ubuntu/Debian):
-     ```
-     sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
-                      librsvg2-dev libasound2-dev build-essential pkg-config
-     ```
-3. Tauri CLI: `cargo install tauri-cli --version "^2"`
+### 📲 Install
+Get the file for your system from [Releases](../../releases/latest): `.exe` for Windows, `.dmg` for macOS, `.deb`, `.rpm` or `.AppImage` for Linux, `.apk` for Android. The interface is in Turkish. The files are not code-signed yet: on Windows choose *More info → Run anyway*, on macOS right-click the app and choose *Open*.
 
-## Çalıştırma ve paketleme
+> For the bell itself, use a computer that stays on. Phones stop apps in the background, so they are best as a remote control.
 
-```
-cargo tauri dev      # geliştirme modunda aç
-cargo tauri build    # kurulum dosyası üret
-```
+---
 
-`cargo tauri build` çıktısı `target/release/bundle/` altındadır:
-Windows `.msi` / `.exe`, macOS `.app` / `.dmg`, Linux `.deb` / `.AppImage` / `.rpm`.
+<a id="türkçe"></a>
 
-Her işletim sisteminin paketi kendi işletim sisteminde üretilir. Yeni sürüm çıkarmak için
-`Cargo.toml` ve `src-tauri/tauri.conf.json` içindeki sürümü artırıp `v0.2.0` gibi bir
-etiket (tag) gönderin; `.github/workflows/release.yml` Windows, macOS, Linux ve Android
-paketlerini derleyip GitHub Release olarak yayınlar.
+## 🇹🇷 Türkçe
 
-Testler: `cargo test`
+### Nedir?
+**Renstek Announce** okul zilini zamanında çalar. Saati, günleri ve sesi seçersiniz; gerisini hoparlöre bağlı bilgisayar yapar.
 
-Arayüzü derlemeden görmek için `ui/index.html` dosyasını tarayıcıda açabilirsiniz;
-örnek verilerle çalışan bir önizleme modu açılır.
+### ✨ Öne çıkanlar
+| | |
+|---|---|
+| ⏰ **Saatli ziller** | Her zil için ad, saat, gün ve ses. Sıradaki zil ve geri sayım hep ekranda. |
+| 🎵 **Hazır sesler** | Okul zili, Melodi, Ding dong, Çan ve Anons gongu. Kendi MP3, WAV, OGG, FLAC ya da M4A dosyanızı da ekleyebilirsiniz. |
+| 📱 **Uzaktan kumanda** | Ana üniteyi aynı ağdaki bilgisayardan, telefondan ya da tabletten PIN korumasıyla yönetin. |
+| 🏖️ **Tatil modu** | Tek düğme bütün zilleri susturur. |
+| 🛟 **Çalmaya devam eder** | Pencere kapansa da tepside çalışır. Aynı zil iki kez çalmaz, uzun uykudan sonra eski ziller çalmaz. |
+| 🔄 **Güncelleme** | Yeni sürümü haber verir; güncellenirken zil çalmayacağı için kurmadan önce sorar. Bilgisayarda [Renstek Launcher](https://github.com/tunagirit/renstek-launcher) varsa güncellemeyi o yapar. |
 
-## Mobil (Android / iOS)
+### 🔀 İki mod
+| Mod | Ne yapar | Nerede |
+|---|---|---|
+| **Ana ünite** | Programı tutar, zilleri çalar. | Hoparlöre ya da anfiye bağlı bilgisayar |
+| **Uzaktan kumanda** | Ağdaki ana üniteyi bulur ve yönetir. Kendisi zil çalmaz. | Müdür odası bilgisayarı, telefon, tablet |
 
-Kod mobil derlemeye hazır (`lib.rs` içinde `mobile_entry_point`, tepsi yalnızca masaüstünde).
+### 📲 Kurulum
+[Releases](../../releases/latest) sayfasından sisteminize uygun dosyayı indirin: Windows için `.exe`, macOS için `.dmg`, Linux için `.deb`, `.rpm` ya da `.AppImage`, Android için `.apk`. Dosyalar henüz imzalı değil: Windows'ta *Ek bilgi → Yine de çalıştır*, macOS'ta uygulamaya sağ tıklayıp *Aç* deyin.
 
-```
-cargo tauri icon src-tauri/icons/source-1024.png   # mobil ikonları da üretir
-cargo tauri android init && cargo tauri android dev   # Android Studio + NDK gerekir
-cargo tauri ios init && cargo tauri ios dev           # yalnızca macOS + Xcode
-```
+Kumanda bağlanamıyorsa iki cihazın aynı ağda olduğundan emin olun ve Windows güvenlik duvarı sorduğunda *İzin ver*'i seçin.
 
-**Önemli sınırlama:** Telefonlar arka planda çalışan uygulamaları kapatır.
+> Zili çalacak cihaz olarak sürekli açık duran bir bilgisayar kullanın. Telefonlar arka plandaki uygulamaları kapatır; onlar kumanda için uygundur.
 
-- **Android:** Uygulama ön plandayken zil sorunsuz çalar. Ekran kilitliyken de güvenilir
-  çalması için bir sonraki sürümde *Foreground Service* + *AlarmManager* eklenmeli.
-- **iOS:** Apple, uygulamanın arka planda kendi kendine ses çalmasına izin vermez.
-  Pratik çözümler: (a) cihazı zil cihazı olarak ekranı açık bırakmak (*Rehberli Erişim*),
-  ya da (b) özel sesli yerel bildirimler (en fazla 30 sn ses).
+---
 
-Bu yüzden okullarda asıl kurulum olarak **Windows/Linux mini PC veya Raspberry Pi +
-anfi** öneririm; telefon/tablet uygulaması yönetim ve yedek amaçlı daha uygundur.
-
-## Sonraki sürüm için fikirler
-
-- Bilgisayar açılınca otomatik başlama (`tauri-plugin-autostart`)
-- Hazır şablonlar (ilkokul / ortaokul / lise ders saatleri)
-- Tatil takvimi (resmî tatillerde otomatik sessiz)
-- Mikrofondan canlı anons (kumandadan ana üniteye)
-- İnternet üzerinden (okul dışından) erişim için Renstek bulut bağlantısı
-- Bir merkezden birden çok okulu yönetme (Renstek bulut paneli)
+<p align="center">
+  © 2026 Renstek · <b>All rights reserved / Tüm hakları saklıdır.</b><br/>
+  The source is public for viewing only — see <a href="LICENSE">LICENSE</a>. · Kaynak kodu yalnızca incelenmek için açıktır — <a href="LICENSE">LICENSE</a>.
+</p>
