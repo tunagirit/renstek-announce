@@ -42,6 +42,8 @@ jobs:
 
               Saatli okul zili ve anons uygulaması.
 
+              **0.2.1:** sağ tıklayınca tarayıcı menüsü açılmıyor.
+
               **0.2.0 ile gelenler:** 5 hazır zil sesi ve uygulama içi güncelleme. Bilgisayarda Renstek Launcher varsa güncellemeyi o yapar.
 
               **İlk açılışta mod seçilir:**

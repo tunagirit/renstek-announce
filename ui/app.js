@@ -7,6 +7,11 @@ const tauri = window.__TAURI__;
 const invoke = tauri ? tauri.core.invoke : mockInvoke;
 const listen = tauri ? tauri.event.listen : () => {};
 
+// Tarayıcının (Windows'ta Edge) sağ tık menüsü masaüstünde açılmasın; yazı alanında kes/kopyala/yapıştır için kalır
+if (!/Android|iPhone|iPad/.test(navigator.userAgent)) {
+  document.addEventListener("contextmenu", (e) => { if (!e.target.closest("input[type=text], textarea")) e.preventDefault(); });
+}
+
 const DEFAULT_PORT = 47800;
 const DAY_SHORT = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const DAY_LONG = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
